@@ -1,0 +1,12 @@
+skills/
+backups/
+_quarantine/
+_variants/
+manifests/
+logs/
+*.log
+*.tmp
+__pycache__/
+Thumbs.db
+desktop.ini
+.DS_Store
