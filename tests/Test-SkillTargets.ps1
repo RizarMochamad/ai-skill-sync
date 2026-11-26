@@ -12,7 +12,12 @@ try {
     . $installScript
     . $restoreScript
 
-    $tmpBase = Join-Path $env:TEMP ('skilltargets-test-' + [guid]::NewGuid())
+    # $env:TEMP can be an 8.3 short path (e.g. C:\Users\RUNNER~1 on CI) while junction targets are
+    # reported as long paths, so build every path under the long form of TEMP.
+    Add-Type -Namespace '' -Name Win32LongPath -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern uint GetLongPathName(string s, System.Text.StringBuilder b, uint n);'
+    $sbLong = New-Object System.Text.StringBuilder 1024
+    $tempLong = if ([Win32LongPath]::GetLongPathName($env:TEMP, $sbLong, 1024) -gt 0) { $sbLong.ToString() } else { $env:TEMP }
+    $tmpBase = Join-Path $tempLong ('skilltargets-test-' + [guid]::NewGuid())
     $libRoot = Join-Path $tmpBase 'lib-skills'
     $fakeHome = Join-Path $tmpBase 'home'
     $backupPath = Join-Path $tmpBase 'backups\backup.zip'
@@ -105,18 +110,7 @@ try {
     Assert-True ((Get-TreeHash $agentsSkills) -eq $hAgentsBefore) 'rollback drill: ~/.agents/skills harus identik dengan kondisi awal'
 
     Assert-True (Test-IsReparsePoint $codexAlpha) 'restore harus membuat ulang junction codex'
-    # $env:TEMP may be an 8.3 short path (e.g. C:\Users\RUNNER~1 on CI) while the junction target
-    # is stored as the long path, so compare both as long paths.
-    if (-not ('Win32LongPath' -as [type])) {
-        Add-Type -Namespace '' -Name Win32LongPath -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern uint GetLongPathName(string s, System.Text.StringBuilder b, uint n);'
-    }
-    $toLong = {
-        param([string]$p)
-        $sb = New-Object System.Text.StringBuilder 1024
-        if ([Win32LongPath]::GetLongPathName($p, $sb, 1024) -gt 0) { $sb.ToString() } else { $p }
-    }
-    $restoredTarget = (Get-Item -LiteralPath $codexAlpha -Force).Target[0]
-    Assert-True ((& $toLong $restoredTarget) -eq (& $toLong $alphaLib)) ("target junction setelah restore harus sama (got '{0}', want '{1}')" -f $restoredTarget, $alphaLib)
+    Assert-True ((Get-Item -LiteralPath $codexAlpha -Force).Target[0] -eq $alphaLib) 'target junction setelah restore harus sama'
 
     # Root junction, nested junction, hidden file, empty directory, absent target.
     $rootLink = Join-Path $tmpBase 'root-link'
@@ -187,7 +181,7 @@ try {
             if (Test-IsReparsePoint $child.FullName) { Remove-JunctionSafely $child.FullName }
         }
     }
-    Assert-True ([IO.Path]::GetFullPath($tmpBase).StartsWith([IO.Path]::GetFullPath($env:TEMP) + '\')) 'cleanup hanya di TEMP'
+    Assert-True ([IO.Path]::GetFullPath($tmpBase).StartsWith([IO.Path]::GetFullPath($tempLong) + '\')) 'cleanup hanya di TEMP'
     # Cleanup
     Remove-Item -LiteralPath $tmpBase -Recurse -Force
 }
