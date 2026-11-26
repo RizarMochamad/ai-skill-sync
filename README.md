@@ -84,6 +84,13 @@ Planned, not done yet:
 4. English documentation of the compatibility report and a matrix of which skills are portable across agents.
 5. Issue and PR triage, and a security review step for third-party skills before they enter a library.
 
+## About the maintainer
+
+I am an information systems student in Indonesia who is going deep on AI and builds tools across many areas
+(web apps, automation, data and finance tooling, content workflows). This project came out of a practical problem
+in that work: running several AI coding agents against the same growing set of skills. It is a learning-driven,
+solo project, so feedback and contributions are very welcome.
+
 ## License
 
 MIT, see `LICENSE`.
