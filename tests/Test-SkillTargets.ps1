@@ -105,8 +105,18 @@ try {
     Assert-True ((Get-TreeHash $agentsSkills) -eq $hAgentsBefore) 'rollback drill: ~/.agents/skills harus identik dengan kondisi awal'
 
     Assert-True (Test-IsReparsePoint $codexAlpha) 'restore harus membuat ulang junction codex'
+    # $env:TEMP may be an 8.3 short path (e.g. C:\Users\RUNNER~1 on CI) while the junction target
+    # is stored as the long path, so compare both as long paths.
+    if (-not ('Win32LongPath' -as [type])) {
+        Add-Type -Namespace '' -Name Win32LongPath -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern uint GetLongPathName(string s, System.Text.StringBuilder b, uint n);'
+    }
+    $toLong = {
+        param([string]$p)
+        $sb = New-Object System.Text.StringBuilder 1024
+        if ([Win32LongPath]::GetLongPathName($p, $sb, 1024) -gt 0) { $sb.ToString() } else { $p }
+    }
     $restoredTarget = (Get-Item -LiteralPath $codexAlpha -Force).Target[0]
-    Assert-True ($restoredTarget -eq $alphaLib) ("target junction setelah restore harus sama (got '{0}', want '{1}')" -f $restoredTarget, $alphaLib)
+    Assert-True ((& $toLong $restoredTarget) -eq (& $toLong $alphaLib)) ("target junction setelah restore harus sama (got '{0}', want '{1}')" -f $restoredTarget, $alphaLib)
 
     # Root junction, nested junction, hidden file, empty directory, absent target.
     $rootLink = Join-Path $tmpBase 'root-link'
