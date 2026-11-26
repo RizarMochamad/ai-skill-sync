@@ -105,7 +105,8 @@ try {
     Assert-True ((Get-TreeHash $agentsSkills) -eq $hAgentsBefore) 'rollback drill: ~/.agents/skills harus identik dengan kondisi awal'
 
     Assert-True (Test-IsReparsePoint $codexAlpha) 'restore harus membuat ulang junction codex'
-    Assert-True ((Get-Item -LiteralPath $codexAlpha -Force).Target[0] -eq $alphaLib) 'target junction setelah restore harus sama'
+    $restoredTarget = (Get-Item -LiteralPath $codexAlpha -Force).Target[0]
+    Assert-True ($restoredTarget -eq $alphaLib) ("target junction setelah restore harus sama (got '{0}', want '{1}')" -f $restoredTarget, $alphaLib)
 
     # Root junction, nested junction, hidden file, empty directory, absent target.
     $rootLink = Join-Path $tmpBase 'root-link'
